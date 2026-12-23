@@ -52,6 +52,10 @@ video{width:min(100%,860px);aspect-ratio:4/3;background:#000;border-radius:var(-
 .info-fold .info-body{padding:2px 14px 10px;border-top:1px solid var(--line)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .speed{margin-top:12px}
+.plist{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:8px 12px}
+.plist label{display:inline-flex;align-items:center;gap:7px;min-height:44px;cursor:pointer;font-size:15px;font-weight:600}
+.plist input{width:20px;height:20px;accent-color:var(--brand)}
+#plPos{margin-inline-start:auto;color:var(--mut);font-size:14px}
 .vrow{margin:0 0 8px}
 #vsel{min-width:0;max-width:100%;text-overflow:ellipsis}
 .downloads{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
@@ -149,6 +153,11 @@ audio{width:100%;margin-top:8px;height:38px}
     <a class="album" href="MoraGili-songs.zip" download>הורדת כל 8 השירים <bdi>MP3 · ZIP</bdi></a>
   </div>
   <div class="card info" id="info"></div>
+  <div class="card plist">
+    <button class="b" id="plAll">▶ נגן הכול ברצף</button>
+    <label><input type="checkbox" id="plAuto" checked> מעבר אוטומטי לקטע הבא</label>
+    <span id="plPos"></span>
+  </div>
   <div class="stage"><video id="v" controls preload="metadata" playsinline></video></div>
 
   <div class="card speed row">
@@ -244,6 +253,7 @@ function selectBook(id,file){
   $('vsel').innerHTML=b.versions.map(x=>`<option value="${esc(x.file)}" ${x.file===curFile?'selected':''}>${esc(x.label)}</option>`).join('');
   dtc.value='0:00';tcLocked=false;$('draftCard').classList.remove('hasText');
   LS('book',curBook);renderBooks();render();
+  $('plPos').textContent='קטע '+(books.indexOf(b)+1)+' מתוך '+books.length;
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-book]');if(b)selectBook(b.dataset.book)});
 $('vsel').onchange=()=>selectBook(curBook,$('vsel').value);
@@ -515,6 +525,18 @@ $('spP').onclick=()=>setSpeed(v.playbackRate+0.1);
 $('spReset').onclick=()=>setSpeed(1);
 v.addEventListener('loadedmetadata',()=>setSpeed(+(LS('speed')||1)));
 setSpeed(+(LS('speed')||1));
+
+/* ---------- רשימת השמעה: כשקטע נגמר, הבא מתחיל ---------- */
+$('plAuto').checked=LS('auto')!=='0';
+$('plAuto').onchange=()=>LS('auto',$('plAuto').checked?'1':'0');
+const playNow=()=>{const p=v.play();if(p)p.catch(()=>{})};
+$('plAll').onclick=()=>{$('plAuto').checked=true;LS('auto','1');selectBook(books[0].id);playNow()};
+v.addEventListener('ended',()=>{
+  // באמצע כתיבת הערה או הקלטה לא מחליפים קטע, כדי שההערה תישאר על הקטע הנכון
+  if(!$('plAuto').checked||rec||busy||dtxt.value.trim()||dfiles.length)return;
+  const next=books[books.findIndex(b=>b.id===curBook)+1];
+  if(next){selectBook(next.id);playNow()}
+});
 
 window.addEventListener('focus',()=>{if(!busy&&!dtxt.value.trim())load()});
 
